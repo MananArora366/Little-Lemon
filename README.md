@@ -1,11 +1,16 @@
 # Little Lemon
 
+**Live demo:** [little-lemon-nf50.onrender.com](https://little-lemon-nf50.onrender.com/) · [Menu](https://little-lemon-nf50.onrender.com/web-menu/) · [API](https://little-lemon-nf50.onrender.com/menu/)
+
+> Hosted on Render's free tier — the first request after a period of inactivity can take
+> 30–60 seconds while the instance wakes up.
+
 Backend for the Little Lemon restaurant — a Django web application with server-rendered
-pages for customers and a REST API layer for programmatic access.
+pages for customers and a token-authenticated REST API for programmatic access.
 
 Built as the course project for the **Meta Back-End Developer** certificate
-(*Django Web Framework*), extended with validation and test coverage beyond the
-course requirements.
+(*Django Web Framework* and *APIs*), extended with validation, test coverage,
+and production deployment beyond the course requirements.
 
 ---
 
@@ -16,7 +21,10 @@ course requirements.
 | Python | 3.13 |
 | Django | 6.1 |
 | Django REST Framework | 3.18 |
-| Database | SQLite (development) |
+| Auth | Djoser 2.3 + DRF token authentication |
+| Database | SQLite (development), PostgreSQL via `DATABASE_URL` (production) |
+| Serving | Gunicorn + WhiteNoise |
+| Hosting | Render |
 
 ---
 
@@ -188,6 +196,9 @@ littlelemon/
 │   ├── urls.py             # app_name = 'restaurant'
 │   ├── admin.py
 │   ├── tests.py
+│   ├── management/
+│   │   └── commands/
+│   │       └── seed_demo.py    # seeds menu + admin user at build time
 │   ├── migrations/
 │   └── templates/
 │       ├── base.html
@@ -197,9 +208,18 @@ littlelemon/
 │       ├── book.html
 │       ├── 404.html
 │       └── 500.html
+├── Dockerfile
+├── Procfile                    # gunicorn entrypoint for Render
+├── .env.example
+├── insomnia_coursera_collection.json   # API request collection
+├── DJANGO_ARCHITECTURE_GUIDE.md        # architecture notes + interview revision
 ├── manage.py
 └── requirements.txt
 ```
+
+`seed_demo` exists because a free-tier host has no interactive shell to run
+`createsuperuser` or load data by hand — so the build seeds the menu and an admin
+user itself, and the live site is never empty.
 
 ---
 
@@ -209,22 +229,33 @@ littlelemon/
 python manage.py test
 ```
 
-Coverage includes model string representations and validators, web page rendering,
-the empty-menu state, 404 handling for missing menu items, the PRG redirect,
-form rejection of invalid guest counts and past dates, and API responses for
-both valid and invalid booking payloads.
+19 tests across six classes:
+
+| Class | Covers |
+|---|---|
+| `MenuItemTest` | Model string representation |
+| `MenuViewTest` | Public menu listing; unauthenticated create rejected; authenticated create allowed |
+| `BookingModelTest` | Model creation; `full_clean()` rejects past dates and out-of-range guest counts |
+| `BookingAPITest` | Unauthenticated access rejected; invalid payloads return `400`; valid booking returns `201` |
+| `AuthenticationAPITest` | Djoser registration followed by token login, end to end |
+| `WebViewTest` | Page rendering, empty-menu state, 404 on missing item, PRG redirect, form rejection |
 
 ---
 
 ## Course progress
 
-| Module | Topic | Status |
-|---|---|---|
-| 1 | Django project & app setup, URL routing | Complete |
-| 2 | Views, URL mapping, error handling | Complete |
-| 3 | Models, migrations, admin | Complete |
-| 4 | Templates and template inheritance | Complete |
-| 5 | Forms and `ModelForm` | Complete |
+**Django Web Framework** — complete
 
-The Django REST Framework code in this repository goes beyond the *Django Web
-Framework* course and belongs to the follow-up *APIs* course.
+| Module | Topic |
+|---|---|
+| 1 | Django project & app setup, URL routing |
+| 2 | Views, URL mapping, error handling |
+| 3 | Models, migrations, admin |
+| 4 | Templates and template inheritance |
+| 5 | Forms and `ModelForm` |
+
+**APIs** — in progress
+
+Implemented so far: DRF serializers and generic views, `ModelViewSet` with a router,
+Djoser user registration, token authentication, and per-endpoint permissions
+(`IsAuthenticated`, `IsAuthenticatedOrReadOnly`).
